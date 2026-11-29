@@ -36,7 +36,7 @@
 </template>
 
 <script setup lang="ts">
-import { TOPICS, type Topic } from "#shared/datasets";
+import { licenseUrl, TOPICS, type Topic } from "#shared/datasets";
 import { TOPIC_PAGES } from "#shared/topics";
 
 const id = useRoute().params.topic as Topic;
@@ -63,7 +63,14 @@ useHead({
 					name: page.title,
 					description: page.description,
 					url,
-					hasPart: items.value.map((d) => ({ "@type": "Dataset", name: d.title, description: d.summary, url: `${site}/datasets/${d.slug}` })),
+					hasPart: items.value.map((d) => ({
+						"@type": "Dataset",
+						name: d.title,
+						description: d.description,
+						url: `${site}/datasets/${d.slug}`,
+						license: licenseUrl(d.license),
+						creator: { "@type": "Organization", name: "Aethereal", url: "https://aethereal.top" },
+					})),
 				},
 				{
 					"@context": "https://schema.org",

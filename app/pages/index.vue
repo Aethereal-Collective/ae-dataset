@@ -218,7 +218,7 @@ claude mcp add --transport http aethereal-data {{ mcpUrl }}
 </template>
 
 <script setup lang="ts">
-import { TOPICS, type Topic } from "#shared/datasets";
+import { licenseUrl, TOPICS, type Topic } from "#shared/datasets";
 
 const { data } = await useFetch("/api/datasets", { default: () => [] });
 
@@ -358,7 +358,14 @@ useHead({
 					description: "Free financial datasets: stocks, indices, commodities, FX, macro, and on-chain crypto, refreshed daily.",
 					url: site,
 					creator: { "@type": "Organization", name: "Aethereal", url: "https://aethereal.top" },
-					dataset: data.value.map((d) => ({ "@type": "Dataset", name: d.title, description: d.summary, url: `${site}/datasets/${d.slug}` })),
+					dataset: data.value.map((d) => ({
+						"@type": "Dataset",
+						name: d.title,
+						description: d.description,
+						url: `${site}/datasets/${d.slug}`,
+						license: licenseUrl(d.license),
+						creator: { "@type": "Organization", name: "Aethereal", url: "https://aethereal.top" },
+					})),
 				},
 			]),
 		},

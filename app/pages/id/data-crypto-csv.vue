@@ -73,8 +73,8 @@ const FAQ = [
 ];
 
 useSeoMeta({
-	title: "Dataset Harga Crypto, Bitcoin & On-Chain Gratis (CSV, Parquet)",
-	description: "Download gratis data historis harga Bitcoin, Ethereum, Solana (30 koin), fitur ML crypto, data jaringan Bitcoin sejak 2009, dan DeFi dalam CSV & Parquet. Update harian.",
+	title: "Dataset Harga Crypto & Bitcoin Gratis (CSV)",
+	description: "Download gratis data historis harga Bitcoin, Ethereum, Solana (30 koin), fitur ML crypto, dan on-chain Bitcoin dalam CSV & Parquet.",
 	ogTitle: "Dataset Harga Crypto & Bitcoin Gratis (CSV)",
 	ogDescription: "Data historis 30 crypto utama, metrik on-chain Bitcoin, stablecoin, dan DeFi dalam CSV & Parquet.",
 	ogUrl: url,
@@ -94,7 +94,14 @@ useHead({
 					inLanguage: "id",
 					name: "Dataset Harga Crypto, Bitcoin & On-Chain Gratis",
 					url,
-					hasPart: LIST.map((l) => ({ "@type": "Dataset", name: l.label, description: l.body, url: `${site}/datasets/${l.slug}` })),
+					hasPart: LIST.map((l) => ({
+						"@type": "Dataset",
+						name: l.label,
+						description: l.body,
+						url: `${site}/datasets/${l.slug}`,
+						license: "https://creativecommons.org/licenses/by/4.0/",
+						creator: { "@type": "Organization", name: "Aethereal", url: "https://aethereal.top" },
+					})),
 				},
 				{
 					"@context": "https://schema.org",

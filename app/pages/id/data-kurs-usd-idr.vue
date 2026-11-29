@@ -72,8 +72,8 @@ const FAQ = [
 ];
 
 useSeoMeta({
-	title: "Data Historis Kurs USD/IDR & Forex Gratis (CSV, Excel)",
-	description: "Download gratis data historis kurs harian USD/IDR (dolar ke rupiah) sejak 2000 bersama 23 mata uang lain dalam CSV dan Parquet. Diperbarui setiap hari tanpa akun.",
+	title: "Data Historis Kurs USD/IDR Gratis (CSV)",
+	description: "Download gratis data historis kurs harian USD/IDR sejak 2000 bersama 23 mata uang lain dalam CSV dan Parquet. Diperbarui harian tanpa akun.",
 	ogTitle: "Data Historis Kurs USD/IDR Gratis (CSV & Parquet)",
 	ogDescription: "Kurs harian rupiah terhadap dolar AS sejak 2000 dalam CSV dan Parquet, gratis tanpa daftar akun.",
 	ogUrl: url,
@@ -93,7 +93,14 @@ useHead({
 					inLanguage: "id",
 					name: "Data Historis Kurs USD/IDR & Forex",
 					url,
-					hasPart: LIST.map((l) => ({ "@type": "Dataset", name: l.label, description: l.body, url: `${site}/datasets/${l.slug}` })),
+					hasPart: LIST.map((l) => ({
+						"@type": "Dataset",
+						name: l.label,
+						description: l.body,
+						url: `${site}/datasets/${l.slug}`,
+						license: "https://creativecommons.org/licenses/by/4.0/",
+						creator: { "@type": "Organization", name: "Aethereal", url: "https://aethereal.top" },
+					})),
 				},
 				{
 					"@context": "https://schema.org",

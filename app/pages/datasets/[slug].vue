@@ -100,7 +100,7 @@
 </template>
 
 <script setup lang="ts">
-import { TOPICS } from "#shared/datasets";
+import { licenseUrl, TOPICS } from "#shared/datasets";
 const route = useRoute();
 const { data: d } = await useFetch(`/api/datasets/${route.params.slug}`);
 if (!d.value) throw createError({ statusCode: 404, statusMessage: "Dataset not found", fatal: true });
@@ -157,7 +157,7 @@ useHead({
 				name: d.value.title,
 				description: d.value.description,
 				url,
-				license: d.value.license,
+				license: licenseUrl(d.value.license),
 				isAccessibleForFree: true,
 				keywords: [...(d.value.keywords ?? []), TOPICS[d.value.topic], "dataset", "csv", "parquet", ...d.value.columns.map((c) => c.name)],
 				creator: { "@type": "Organization", name: "Aethereal", url: "https://aethereal.top" },
