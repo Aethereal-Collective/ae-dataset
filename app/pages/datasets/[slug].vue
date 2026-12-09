@@ -28,6 +28,7 @@
 					<template v-if="d.stats?.firstDate"><dt>Coverage</dt><dd class="text-white">{{ d.stats.firstDate }} to {{ d.stats.lastDate }}</dd></template>
 					<dt>Updated</dt><dd class="text-white">{{ d.stats ? formatDate(d.stats.updatedAt) : "-" }}</dd>
 					<dt>Schedule</dt><dd class="text-white">{{ d.schedule }}</dd>
+					<dt>Source</dt><dd class="text-white"><a :href="d.source.url" target="_blank" rel="noopener noreferrer" class="underline decoration-white/30 underline-offset-4 hover:text-accent">{{ d.source.name }}</a></dd>
 					<dt>License</dt><dd class="text-white">{{ d.license }}</dd>
 				</dl>
 			</aside>
@@ -51,6 +52,28 @@
 		<section class="mt-14">
 			<h2 class="text-2xl font-extrabold tracking-tight">How to cite</h2>
 			<p class="mt-4 rounded-xl border border-white/10 bg-black p-5 font-mono text-sm leading-relaxed text-neutral-300">{{ citation }}</p>
+		</section>
+
+		<section class="mt-14">
+			<h2 class="text-2xl font-extrabold tracking-tight">Methodology &amp; data quality</h2>
+			<ul class="mt-4 divide-y divide-white/10 border-y border-white/10 text-sm leading-relaxed text-neutral-300">
+				<li class="py-3.5">
+					<span class="font-semibold text-white">Upstream source: </span>
+					<a :href="d.source.url" target="_blank" rel="noopener noreferrer" class="underline decoration-white/30 underline-offset-4 hover:text-accent">{{ d.source.name }}</a>
+					<span> ({{ d.mode === "append" ? "appended daily; historical snapshots preserved" : "rebuilt in full on each scheduled refresh" }}).</span>
+				</li>
+				<li v-for="(note, idx) in d.methodology ?? []" :key="idx" class="py-3.5">{{ note }}</li>
+			</ul>
+		</section>
+
+		<section v-if="d.changelog?.length" class="mt-14">
+			<h2 class="text-2xl font-extrabold tracking-tight">Changelog</h2>
+			<dl class="mt-4 divide-y divide-white/10 border-y border-white/10 text-sm">
+				<div v-for="entry in d.changelog" :key="entry.date + entry.changes" class="grid gap-2 py-3.5 sm:grid-cols-[120px_1fr]">
+					<dt class="font-mono text-neutral-400">{{ entry.date }}</dt>
+					<dd class="leading-relaxed text-neutral-300">{{ entry.changes }}</dd>
+				</div>
+			</dl>
 		</section>
 
 		<section class="mt-14">

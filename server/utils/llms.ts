@@ -32,7 +32,16 @@ export function llmsTxt(site: string, full: boolean) {
 		for (const d of items) {
 			lines.push(`- [${d.title}](${site}/datasets/${d.slug})${d.enriched ? " (enriched)" : ""}: ${d.summary} ${facts(d)}. CSV: ${site}/files/${d.slug}.csv`);
 			if (full) {
-				lines.push(`  ${d.description}`, `  License: ${d.license} Schedule: ${d.schedule}.`, "  Columns:");
+				lines.push(`  ${d.description}`, `  Source: ${d.source.name} (${d.source.url}). License: ${d.license} Schedule: ${d.schedule}.`);
+				if (d.methodology?.length) {
+					lines.push("  Methodology & data quality:");
+					for (const note of d.methodology) lines.push(`  - ${note}`);
+				}
+				if (d.changelog?.length) {
+					lines.push("  Changelog:");
+					for (const c of d.changelog) lines.push(`  - ${c.date}: ${c.changes}`);
+				}
+				lines.push("  Columns:");
 				for (const c of d.columns) lines.push(`  - ${c.name} (${c.type}): ${c.description}`);
 				lines.push("");
 			}

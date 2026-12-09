@@ -17,13 +17,18 @@ export function licenseUrl(license: string): string {
 	return "https://creativecommons.org/licenses/by-nc/4.0/";
 }
 
+export interface ChangelogEntry {
+	date: string;
+	changes: string;
+}
+
 export interface DatasetMeta {
 	slug: string;
 	title: string;
 	summary: string;
 	description: string;
 	topic: Topic;
-	/** Internal record of where the data comes from. Not shown on the site. */
+	/** Public upstream data source shown in methodology notes. */
 	source: { name: string; url: string };
 	license: string;
 	schedule: string;
@@ -34,6 +39,10 @@ export interface DatasetMeta {
 	columns: Column[];
 	/** Built by Aethereal from several sources with computed columns, not a reshaped feed. */
 	enriched?: boolean;
+	/** Exact calculation methodology, upstream data behavior, and known data-quality caveats. */
+	methodology?: string[];
+	/** Dated log of schema, calculation, or data-cleaning changes. */
+	changelog?: ChangelogEntry[];
 	/** Optional search-optimized <title> override (without site suffix). */
 	seoTitle?: string;
 	/** Optional search-optimized meta description override. */
@@ -50,10 +59,15 @@ export const DATASETS: DatasetMeta[] = [
 		description: "One row per calendar day since 2015 with 14 series side by side: Bitcoin, Ethereum, IHSG, S&P 500, Nasdaq, gold, Brent, USD/IDR, dollar index, VIX, US 10-year yield, fed funds rate, total stablecoin supply, and DeFi TVL. Closed markets carry their last close forward and flags show which markets traded. Daily returns included, so correlations take one line.",
 		topic: "markets",
 		enriched: true,
-		source: { name: "Aethereal (derived from public market and on-chain data)", url: "https://dataset.aethereal.top" },
+		source: { name: "Aethereal (derived from Yahoo Finance, FRED, and DefiLlama)", url: "https://dataset.aethereal.top" },
 		license: "CC BY 4.0. Free to use with attribution to Aethereal.",
 		schedule: "Daily, 01:15 UTC",
 		mode: "replace",
+		methodology: [
+			"Calendar-day alignment: starts fetching from 2014-12-01 as a warm-up window and outputs every calendar day from 2015-01-01 onward.",
+			"Forward-fill policy: when a market is closed (weekends or exchange holidays), its last known close is carried forward. Use idx_open and us_open flags to filter for active equity sessions.",
+			"Returns (ret_*) are computed as (level[t] / level[t-1]) - 1 on the calendar-aligned series, so closed-market days show 0 return.",
+		],
 		columns: [
 			{ name: "date", type: "date", description: "Calendar day (UTC)." },
 			{ name: "idx_open", type: "number", description: "1 if the Indonesia Stock Exchange traded that day." },
@@ -87,36 +101,46 @@ export const DATASETS: DatasetMeta[] = [
 		slug: "idx-stock-features",
 		title: "IDX Stock Features",
 		seoTitle: "IDX Stock ML Features Dataset (RSI, Beta)",
-		seoDescription: "Free daily ML features for 120 IDX/BEI stocks since 2015: returns, RSI, SMA, volatility, and beta to IHSG in CSV & Parquet.",
+		seoDescription: "Free daily ML features for 114 active IDX/BEI stocks since 2015: returns, RSI, SMA, volatility, and beta to IHSG in CSV & Parquet.",
 		keywords: ["idx stock features", "data saham idx machine learning", "ihsg beta dataset", "indonesian stock technical indicators csv"],
-		summary: "120 IDX stocks with returns, volatility, moving averages, RSI, drawdown, beta to IHSG, liquidity, and USD prices.",
-		description: "Daily model-ready features for 120 of the most traded IDX stocks since 2015: returns over 1, 5 and 20 days, annualized volatility, moving averages, RSI, drawdown from the high, 60-day beta and correlation to IHSG, relative strength versus IHSG, traded value, 20-day average traded value, and the close converted to USD. Every feature uses only data up to its own date.",
+		summary: "114 active IDX stocks with returns, volatility, moving averages, RSI, drawdown, beta to IHSG, liquidity, and USD prices.",
+		description: "Daily model-ready features for 114 of the most traded active IDX stocks since 2015: returns over 1, 5 and 20 days, annualized volatility, moving averages, RSI, drawdown from the cumulative high since 2010-01-01, 60-day beta and correlation to IHSG, relative strength versus IHSG, traded value, 20-day average traded value, and the close converted to USD. Every feature uses only data up to its own date.",
 		topic: "stocks",
 		enriched: true,
-		source: { name: "Aethereal (derived from public market and on-chain data)", url: "https://dataset.aethereal.top" },
+		source: { name: "Aethereal (derived from Yahoo Finance IDX & USD/IDR daily data)", url: "https://dataset.aethereal.top" },
 		license: "CC BY 4.0. Free to use with attribution to Aethereal.",
 		schedule: "Daily, 01:15 UTC",
 		mode: "replace",
+		methodology: [
+			"Warm-up window: daily history is fetched from Yahoo Finance starting 2010-01-01 to initialize path-dependent features (drawdown, sma_200, rsi_14, beta_60d), then published rows are sliced to date >= 2015-01-01.",
+			"Price reference: ret_1d, ret_5d, ret_20d, vol_20d, rsi_14, drawdown, beta_60d, corr_60d, and rel_strength_20d use Adjusted Close (adj_close, falling back to close if unavailable). sma_20, sma_50, sma_200, value_idr, and close_usd use split-adjusted close.",
+			"Drawdown formula: expanding cumulative maximum from 2010-01-01 onward: drawdown[i] = round(px[i] / max(px[0..i]) - 1, 6). Pre-2010 peaks are not included; for 2000+ full-history drawdown, compute from idx-stock-prices.",
+			"Corporate actions and data cleaning: relies on Yahoo Finance adjclose (adjusts splits, reverse splits, and cash dividends; rights issues / HMETD depend on upstream coverage). Flat zero-volume market-holiday placeholder bars are filtered out before feature calculation.",
+			"Survivorship bias: tracks 114 currently active, heavily traded IDX names; delisted stocks are excluded.",
+		],
+		changelog: [
+			{ date: "2026-12-09", changes: "Filtered flat zero-volume holiday placeholder bars prior to feature calculation, added zero-price division guards, corrected active ticker count from 120 to 114 (removed delisted WSKT, SRIL), and explicitly documented the 2010-01-01 drawdown reference start date." },
+		],
 		columns: [
 			{ name: "date", type: "date", description: "Trading day." },
 			{ name: "ticker", type: "string", description: "IDX ticker." },
-			{ name: "close", type: "number", description: "Close price." },
+			{ name: "close", type: "number", description: "Split-adjusted close price in IDR." },
 			{ name: "volume", type: "number", description: "Volume traded." },
-			{ name: "ret_1d", type: "number", description: "1-day return on adjusted price, 0.01 = 1%." },
-			{ name: "ret_5d", type: "number", description: "5-day return." },
-			{ name: "ret_20d", type: "number", description: "20-day return." },
-			{ name: "vol_20d", type: "number", description: "20-day realized volatility, annualized." },
-			{ name: "sma_20", type: "number", description: "20-day simple moving average of close." },
-			{ name: "sma_50", type: "number", description: "50-day moving average." },
-			{ name: "sma_200", type: "number", description: "200-day moving average." },
-			{ name: "rsi_14", type: "number", description: "14-day RSI (Wilder)." },
-			{ name: "drawdown", type: "number", description: "Distance from the all-time high, -0.3 = 30% below." },
-			{ name: "beta_60d", type: "number", description: "60-day beta to IHSG." },
+			{ name: "ret_1d", type: "number", description: "1-day return on adjusted close, 0.01 = 1%." },
+			{ name: "ret_5d", type: "number", description: "5-day return on adjusted close." },
+			{ name: "ret_20d", type: "number", description: "20-day return on adjusted close." },
+			{ name: "vol_20d", type: "number", description: "20-day realized volatility on adjusted close returns, annualized (sqrt(252))." },
+			{ name: "sma_20", type: "number", description: "20-day simple moving average of split-adjusted close." },
+			{ name: "sma_50", type: "number", description: "50-day simple moving average of split-adjusted close." },
+			{ name: "sma_200", type: "number", description: "200-day simple moving average of split-adjusted close." },
+			{ name: "rsi_14", type: "number", description: "14-day Wilder RSI on adjusted close." },
+			{ name: "drawdown", type: "number", description: "Distance from the cumulative adjusted-close peak since 2010-01-01, -0.3 = 30% below." },
+			{ name: "beta_60d", type: "number", description: "60-day beta to IHSG (requires at least 40 overlapping trading days)." },
 			{ name: "corr_60d", type: "number", description: "60-day correlation with IHSG." },
 			{ name: "rel_strength_20d", type: "number", description: "20-day return minus IHSG's 20-day return." },
 			{ name: "value_idr", type: "number", description: "Traded value, close times volume, IDR." },
 			{ name: "avg_value_20d_idr", type: "number", description: "20-day average traded value, IDR." },
-			{ name: "close_usd", type: "number", description: "Close converted at that day's USD/IDR." },
+			{ name: "close_usd", type: "number", description: "Close converted using the latest USD/IDR rate on or before that trading day." },
 		],
 	},
 	{
@@ -126,31 +150,40 @@ export const DATASETS: DatasetMeta[] = [
 		seoDescription: "Free daily ML & quant features for 30 cryptocurrencies since 2017: returns, volatility, SMA, RSI, drawdown, and BTC beta in CSV & Parquet.",
 		keywords: ["crypto machine learning dataset", "crypto technical indicators csv", "bitcoin beta dataset", "quantitative crypto features"],
 		summary: "30 coins with returns, volatility, moving averages, RSI, drawdown, and beta and correlation to Bitcoin.",
-		description: "Daily model-ready features for 30 major cryptocurrencies since 2017: returns over 1, 5 and 20 days, annualized volatility, moving averages, RSI, drawdown from the high, 60-day beta and correlation to Bitcoin, and relative strength versus Bitcoin. Every feature uses only data up to its own date.",
+		description: "Daily model-ready features for 30 major cryptocurrencies since 2017: returns over 1, 5 and 20 days, annualized volatility, moving averages, RSI, drawdown from the cumulative high since 2014-01-01, 60-day beta and correlation to Bitcoin, and relative strength versus Bitcoin. Every feature uses only data up to its own date.",
 		topic: "markets",
 		enriched: true,
-		source: { name: "Aethereal (derived from public market and on-chain data)", url: "https://dataset.aethereal.top" },
+		source: { name: "Aethereal (derived from Yahoo Finance daily crypto data)", url: "https://dataset.aethereal.top" },
 		license: "CC BY 4.0. Free to use with attribution to Aethereal.",
 		schedule: "Daily, 01:15 UTC",
 		mode: "replace",
+		methodology: [
+			"Warm-up window: daily history is fetched from Yahoo Finance starting 2014-01-01 (or each coin's earliest listed day) to initialize path-dependent features, then published rows are sliced to date >= 2017-01-01.",
+			"Drawdown formula: expanding cumulative maximum from 2014-01-01 (or coin inception): drawdown[i] = round(close[i] / max(close[0..i]) - 1, 6).",
+			"Volatility is annualized using sqrt(365) for 24/7 crypto markets. Beta, correlation, and relative strength against BTC-USD are null for BTC-USD itself.",
+			"Sub-cent price precision: prices below $0.01 (such as SHIB-USD and PEPE24478-USD) retain up to 10 decimal places so returns and drawdowns never collapse to zero.",
+		],
+		changelog: [
+			{ date: "2026-12-09", changes: "Fixed sub-cent price rounding bug affecting SHIB-USD and PEPE24478-USD (up to 10 decimal places preserved), added zero-price division guards, and explicitly documented the 2014-01-01 drawdown reference window." },
+		],
 		columns: [
 			{ name: "date", type: "date", description: "Day (UTC)." },
 			{ name: "symbol", type: "string", description: "Symbol." },
 			{ name: "name", type: "string", description: "Coin." },
-			{ name: "close", type: "number", description: "Close price." },
+			{ name: "close", type: "number", description: "Close price in USD." },
 			{ name: "volume", type: "number", description: "Volume traded." },
-			{ name: "ret_1d", type: "number", description: "1-day return on adjusted price, 0.01 = 1%." },
+			{ name: "ret_1d", type: "number", description: "1-day return, 0.01 = 1%." },
 			{ name: "ret_5d", type: "number", description: "5-day return." },
 			{ name: "ret_20d", type: "number", description: "20-day return." },
-			{ name: "vol_20d", type: "number", description: "20-day realized volatility, annualized." },
+			{ name: "vol_20d", type: "number", description: "20-day realized volatility, annualized (sqrt(365))." },
 			{ name: "sma_20", type: "number", description: "20-day simple moving average of close." },
-			{ name: "sma_50", type: "number", description: "50-day moving average." },
-			{ name: "sma_200", type: "number", description: "200-day moving average." },
-			{ name: "rsi_14", type: "number", description: "14-day RSI (Wilder)." },
-			{ name: "drawdown", type: "number", description: "Distance from the all-time high, -0.3 = 30% below." },
-			{ name: "beta_60d", type: "number", description: "60-day beta to Bitcoin." },
-			{ name: "corr_60d", type: "number", description: "60-day correlation with Bitcoin." },
-			{ name: "rel_strength_20d", type: "number", description: "20-day return minus Bitcoin's 20-day return." },
+			{ name: "sma_50", type: "number", description: "50-day simple moving average of close." },
+			{ name: "sma_200", type: "number", description: "200-day simple moving average of close." },
+			{ name: "rsi_14", type: "number", description: "14-day Wilder RSI." },
+			{ name: "drawdown", type: "number", description: "Distance from the cumulative peak since 2014-01-01 (or coin inception), -0.3 = 30% below." },
+			{ name: "beta_60d", type: "number", description: "60-day beta to Bitcoin (null for BTC-USD)." },
+			{ name: "corr_60d", type: "number", description: "60-day correlation with Bitcoin (null for BTC-USD)." },
+			{ name: "rel_strength_20d", type: "number", description: "20-day return minus Bitcoin's 20-day return (null for BTC-USD)." },
 		],
 	},
 	{
@@ -160,10 +193,14 @@ export const DATASETS: DatasetMeta[] = [
 		description: "One row per DeFi protocol ever tracked, labeled by current status (active, website_down, deprecated, dead, rugged), with listing date, death date, lifetime in days, TVL, number of audits, whether it has a token, a GitHub, oracles, and a parent protocol. Built for survival analysis and protocol risk models.",
 		topic: "defi",
 		enriched: true,
-		source: { name: "Aethereal (derived from public market and on-chain data)", url: "https://dataset.aethereal.top" },
+		source: { name: "Aethereal (derived from DefiLlama protocols directory)", url: "https://defillama.com" },
 		license: "CC BY 4.0. Free to use with attribution to Aethereal.",
 		schedule: "Daily, 01:15 UTC",
 		mode: "replace",
+		methodology: [
+			"Excludes centralized exchanges (category == 'CEX'). Status priority order: rugged > dead (deadFrom set) > deprecated > website_down (deadUrl) > active.",
+			"lifetime_days is measured in calendar days from listed_date to dead_date when known, or to the refresh date for active protocols.",
+		],
 		columns: [
 			{ name: "name", type: "string", description: "Protocol." },
 			{ name: "status", type: "string", description: "active, website_down, deprecated, dead, or rugged." },
@@ -192,10 +229,14 @@ export const DATASETS: DatasetMeta[] = [
 		description: "Every recorded crypto hack with the loss restated in today's dollars using US CPI, net loss after returned funds, recovery rate, a four-way attack vector (code, keys_and_infra, people, insider), chain count, the protocol's category, and its status today.",
 		topic: "security",
 		enriched: true,
-		source: { name: "Aethereal (derived from public market and on-chain data)", url: "https://dataset.aethereal.top" },
+		source: { name: "Aethereal (derived from DefiLlama Hacks & FRED US CPI)", url: "https://defillama.com/hacks" },
 		license: "CC BY 4.0. Free to use with attribution to Aethereal.",
 		schedule: "Daily, 01:15 UTC",
 		mode: "replace",
+		methodology: [
+			"Inflation adjustment: amount_usd_real restates historical USD losses into current dollars using the latest US CPI-U index (FRED series CPIAUCSL) divided by the incident month's CPI.",
+			"Attack vector mapping groups upstream classifications into five buckets: code, keys_and_infra, people, insider, or unknown.",
+		],
 		columns: [
 			{ name: "date", type: "date", description: "Incident date." },
 			{ name: "year", type: "number", description: "Year." },
@@ -224,10 +265,14 @@ export const DATASETS: DatasetMeta[] = [
 		description: "Daily USD stablecoin supply on the 15 chains with the most stablecoins since 2021, with net minted or bridged in over 1, 7 and 30 days and each chain's share of all stablecoins. Shows where dollar liquidity is moving.",
 		topic: "stablecoins",
 		enriched: true,
-		source: { name: "Aethereal (derived from public market and on-chain data)", url: "https://dataset.aethereal.top" },
+		source: { name: "Aethereal (derived from DefiLlama Stablecoins)", url: "https://defillama.com/stablecoins" },
 		license: "CC BY 4.0. Free to use with attribution to Aethereal.",
 		schedule: "Daily, 01:15 UTC",
 		mode: "replace",
+		methodology: [
+			"Selects the 15 chains with the largest USD-pegged stablecoin circulating supply at refresh time and outputs daily rows from 2021-01-01 onward.",
+			"flow_1d_usd, flow_7d_usd, and flow_30d_usd measure net supply change (mint/burn plus bridge inflows/outflows) over the prior 1, 7, and 30 observations.",
+		],
 		columns: [
 			{ name: "date", type: "date", description: "Day (UTC)." },
 			{ name: "chain", type: "string", description: "Chain." },
@@ -245,10 +290,14 @@ export const DATASETS: DatasetMeta[] = [
 		description: "Crypto phishing domains and legitimate protocol domains with a label and features for classifiers: TLD, length, subdomains, hyphens, digits, character entropy, punycode, the nearest real brand, edit distance to it, and whether a brand name is embedded.",
 		topic: "security",
 		enriched: true,
-		source: { name: "Aethereal (derived from public market and on-chain data)", url: "https://dataset.aethereal.top" },
+		source: { name: "Aethereal (derived from MetaMask eth-phishing-detect, Polkadot.js phishing list, and DefiLlama active protocols)", url: "https://dataset.aethereal.top" },
 		license: "CC BY 4.0. Free to use with attribution to Aethereal.",
 		schedule: "Daily, 01:15 UTC",
 		mode: "replace",
+		methodology: [
+			"Phishing domains combine MetaMask eth-phishing-detect blacklist and Polkadot.js deny list (normalized lowercase, stripped leading www.). Legit domains combine active DefiLlama protocol hosts and MetaMask whitelist, excluding any domain present in the phishing set.",
+			"nearest_brand and brand_distance compute Levenshtein edit distance (capped at 4) between the domain's base label and the 300 largest active DeFi protocol brand labels.",
+		],
 		columns: [
 			{ name: "domain", type: "string", description: "Domain." },
 			{ name: "label", type: "string", description: "phishing or legit." },
@@ -691,25 +740,35 @@ export const DATASETS: DatasetMeta[] = [
 	{
 		slug: "idx-stock-prices",
 		title: "IDX Stock Prices",
-		seoTitle: "IDX Stock Prices Dataset (120 BEI, CSV)",
-		seoDescription: "Download free daily historical OHLCV stock prices for 120 active IDX/BEI stocks (BBCA, BBRI, BMRI, TLKM). Updated daily in CSV & Parquet.",
+		seoTitle: "IDX Stock Prices Dataset (114 BEI, CSV)",
+		seoDescription: "Download free daily historical OHLCV stock prices for 114 active IDX/BEI stocks (BBCA, BBRI, BMRI, TLKM). Updated daily in CSV & Parquet.",
 		keywords: ["idx stock prices csv", "data historis saham idx", "indonesia stock exchange dataset", "bei historical data csv", "data saham bei gratis"],
-		summary: "Daily OHLCV for 120 of the most traded stocks on the Indonesia Stock Exchange.",
-		description: "Daily open, high, low, close, adjusted close, and volume for 120 of the most traded stocks on Bursa Efek Indonesia (IDX), from each stock's first available day. Prices in IDR. The list is today's most traded names, so stocks that were delisted are not included (survivorship bias in backtests).",
+		summary: "Daily split-adjusted OHLCV and dividend-adjusted close for 114 active stocks on the Indonesia Stock Exchange.",
+		description: "Daily open, high, low, close, adjusted close, and volume for 114 of the most traded active stocks on Bursa Efek Indonesia (IDX), requested from 2000-01-01 (earliest observations begin 2000-06-06). Prices in IDR. The list tracks today's active names, so delisted stocks are excluded (survivorship bias in backtests).",
 		topic: "stocks",
 		source: { name: "Yahoo Finance", url: "https://finance.yahoo.com" },
 		license: "Free for research and education.",
 		schedule: "Daily, 01:15 UTC",
 		mode: "replace",
+		methodology: [
+			"Source: Yahoo Finance v8 Chart API ({TICKER}.JK, interval=1d, events=split,div), requested from 2000-01-01 onward.",
+			"Price adjustments: open, high, low, and close are retroactively split-adjusted by Yahoo Finance (not raw unadjusted exchange prices). adj_close is adjusted for both splits (including reverse splits) and cash dividends. Rights issues (HMETD) are reflected only to the extent included upstream by Yahoo Finance.",
+			"OHLC normalization: enforces low <= min(open, high, low, close) <= max(open, high, low, close) <= high without altering open, close, or adj_close, fixing upstream Yahoo Finance inverted high/low rows.",
+			"Zero-volume filtering: drops flat zero-volume market-holiday placeholder bars (volume == 0, O == H == L == C, and close == prior close). Occasional upstream rows where price moved but Yahoo reported volume == 0 (e.g. TLKM 2013-04-23) are preserved; filter volume > 0 if strict exchange-verified volume is required.",
+			"Survivorship bias: covers 114 currently active IDX names; delisted tickers are not included.",
+		],
+		changelog: [
+			{ date: "2026-12-09", changes: "Added OHLC envelope normalization (fixing 308 upstream inverted/out-of-range high/low rows), filtered flat zero-volume market-holiday placeholder bars (~38,708 upstream placeholder rows), updated ticker count from 120 to 114 active stocks (removed delisted WSKT, SRIL), and documented split-adjusted OHLC behavior." },
+		],
 		columns: [
 			{ name: "date", type: "date", description: "Trading day." },
 			{ name: "ticker", type: "string", description: "Ticker." },
-			{ name: "open", type: "number", description: "Open price." },
-			{ name: "high", type: "number", description: "High price." },
-			{ name: "low", type: "number", description: "Low price." },
-			{ name: "close", type: "number", description: "Close price." },
-			{ name: "adj_close", type: "number", description: "Close adjusted for splits and dividends." },
-			{ name: "volume", type: "number", description: "Shares traded." },
+			{ name: "open", type: "number", description: "Split-adjusted open price in IDR." },
+			{ name: "high", type: "number", description: "Split-adjusted high price in IDR (OHLC-envelope normalized)." },
+			{ name: "low", type: "number", description: "Split-adjusted low price in IDR (OHLC-envelope normalized)." },
+			{ name: "close", type: "number", description: "Split-adjusted close price in IDR." },
+			{ name: "adj_close", type: "number", description: "Close adjusted for splits (including reverse splits) and cash dividends." },
+			{ name: "volume", type: "number", description: "Shares traded (as reported by Yahoo Finance)." },
 		],
 	},
 	{
@@ -718,21 +777,30 @@ export const DATASETS: DatasetMeta[] = [
 		seoTitle: "S&P 500 Historical Stock Prices (Free CSV)",
 		seoDescription: "Free daily OHLCV stock price dataset for every S&P 500 company since 2015. Clean CSV & Parquet for pandas and Excel, updated daily.",
 		keywords: ["s&p 500 dataset csv", "s&p 500 historical stock prices csv", "sp500 ohlcv download", "free us stock market dataset"],
-		summary: "Daily OHLCV for every current S&P 500 company since 2015.",
+		summary: "Daily split-adjusted OHLCV and dividend-adjusted close for every current S&P 500 company since 2015.",
 		description: "Daily open, high, low, close, adjusted close, and volume for every current S&P 500 constituent from January 2015. Prices in USD. Only today's constituents are included, so companies that left the index are missing (survivorship bias in backtests).",
 		topic: "stocks",
 		source: { name: "Yahoo Finance", url: "https://finance.yahoo.com" },
 		license: "Free for research and education.",
 		schedule: "Daily, 01:15 UTC",
 		mode: "replace",
+		methodology: [
+			"Source: Yahoo Finance v8 Chart API (interval=1d, events=split,div) starting 2015-01-01 for current S&P 500 constituents.",
+			"Price adjustments: open, high, low, and close are retroactively split-adjusted; adj_close adjusts for both splits and cash dividends.",
+			"Data hygiene: enforces OHLC envelope consistency (low <= min(O,H,L,C) <= max(O,H,L,C) <= high) and filters flat zero-volume holiday placeholder bars.",
+			"Survivorship bias: includes only current S&P 500 members; historical constituents removed from the index are not included.",
+		],
+		changelog: [
+			{ date: "2026-12-09", changes: "Added OHLC envelope normalization and filtered flat zero-volume holiday placeholder bars (~3,339 upstream placeholder rows)." },
+		],
 		columns: [
 			{ name: "date", type: "date", description: "Trading day." },
 			{ name: "ticker", type: "string", description: "Ticker." },
-			{ name: "open", type: "number", description: "Open price." },
-			{ name: "high", type: "number", description: "High price." },
-			{ name: "low", type: "number", description: "Low price." },
-			{ name: "close", type: "number", description: "Close price." },
-			{ name: "adj_close", type: "number", description: "Close adjusted for splits and dividends." },
+			{ name: "open", type: "number", description: "Split-adjusted open price in USD." },
+			{ name: "high", type: "number", description: "Split-adjusted high price in USD (OHLC-envelope normalized)." },
+			{ name: "low", type: "number", description: "Split-adjusted low price in USD (OHLC-envelope normalized)." },
+			{ name: "close", type: "number", description: "Split-adjusted close price in USD." },
+			{ name: "adj_close", type: "number", description: "Close adjusted for splits and cash dividends." },
 			{ name: "volume", type: "number", description: "Shares traded." },
 		],
 	},
@@ -773,6 +841,13 @@ export const DATASETS: DatasetMeta[] = [
 		license: "Free for research and education.",
 		schedule: "Daily, 01:15 UTC",
 		mode: "replace",
+		methodology: [
+			"Source: Yahoo Finance v8 Chart API (interval=1d) starting 1990-01-01 or each index's earliest available date.",
+			"OHLC normalization: enforces low <= min(O,H,L,C) <= max(O,H,L,C) <= high without modifying open or close. Volume is null when unreported by the exchange.",
+		],
+		changelog: [
+			{ date: "2026-12-09", changes: "Added OHLC envelope normalization across all 31 indices." },
+		],
 		columns: [
 			{ name: "date", type: "date", description: "Trading day." },
 			{ name: "symbol", type: "string", description: "Instrument symbol." },
@@ -797,6 +872,14 @@ export const DATASETS: DatasetMeta[] = [
 		license: "Free for research and education.",
 		schedule: "Daily, 01:15 UTC",
 		mode: "replace",
+		methodology: [
+			"Source: Yahoo Finance continuous front-month futures symbols (e.g. GC=F, CL=F, BZ=F) from 2000-01-01 onward.",
+			"OHLC normalization: Yahoo Finance futures feeds frequently report settlement close outside intraday high/low; high and low are normalized to envelope open and close without altering open or close.",
+			"Negative WTI Crude Oil price: CL=F closed at -$37.63 (low -$40.32) during the historic April 2020 oil futures crash. This negative price is real market history and is intentionally preserved.",
+		],
+		changelog: [
+			{ date: "2026-12-09", changes: "Added OHLC envelope normalization (fixing 6,668 upstream futures rows where settlement close/open fell outside intraday high/low) and documented the real April 2020 negative WTI Crude Oil settlement." },
+		],
 		columns: [
 			{ name: "date", type: "date", description: "Trading day." },
 			{ name: "symbol", type: "string", description: "Instrument symbol." },
@@ -821,6 +904,13 @@ export const DATASETS: DatasetMeta[] = [
 		license: "Free for research and education.",
 		schedule: "Daily, 01:15 UTC",
 		mode: "replace",
+		methodology: [
+			"Source: Yahoo Finance spot FX feeds ({CCY}=X) from 2000-01-01 onward, quoted as units of local currency per 1 USD.",
+			"OHLC normalization: enforces low <= min(O,H,L,C) <= max(O,H,L,C) <= high without altering open or close, fixing upstream FX rows where indicative close fell outside reported high/low.",
+		],
+		changelog: [
+			{ date: "2026-12-09", changes: "Added OHLC envelope normalization (fixing 6,046 upstream FX rows where indicative close/open fell outside intraday high/low) and adaptive decimal precision for sub-1.00 FX pairs." },
+		],
 		columns: [
 			{ name: "date", type: "date", description: "Trading day." },
 			{ name: "symbol", type: "string", description: "Instrument symbol." },
@@ -844,6 +934,14 @@ export const DATASETS: DatasetMeta[] = [
 		license: "Free for research and education.",
 		schedule: "Daily, 01:15 UTC",
 		mode: "replace",
+		methodology: [
+			"Source: Yahoo Finance daily crypto feeds (interval=1d) in USD from 2010-01-01 or each coin's first listed day.",
+			"Adaptive price precision: prices below $0.01 (such as SHIB-USD and PEPE24478-USD) retain up to 10 decimal places; prices between $0.01 and $1 retain 6 decimals; prices >= $1 retain 4 decimals.",
+			"OHLC normalization: enforces low <= min(O,H,L,C) <= max(O,H,L,C) <= high without altering open or close.",
+		],
+		changelog: [
+			{ date: "2026-12-09", changes: "Fixed critical 4-decimal rounding bug that previously rounded SHIB-USD (2,303 rows) and PEPE24478-USD (1,332 rows) down to 0, and added OHLC envelope normalization (fixing 18 upstream rows)." },
+		],
 		columns: [
 			{ name: "date", type: "date", description: "Trading day." },
 			{ name: "symbol", type: "string", description: "Instrument symbol." },

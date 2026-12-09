@@ -51,7 +51,7 @@ const LIST = [
 	{ slug: "fx-rates", label: "Kurs USD/IDR & 24 Mata Uang Harian", body: "Open, high, low, dan close harian nilai tukar dolar AS terhadap rupiah (IDR), EUR, JPY, SGD, MYR, CNY, dan 18 mata uang lain sejak 2000." },
 	{ slug: "cross-asset-daily", label: "USD/IDR vs IHSG, Emas, Minyak, & Bitcoin", body: "Panel harian gabungan yang menyelaraskan kurs USD/IDR dengan IHSG, S&P 500, emas, minyak Brent, DXY, yield US 10Y, dan Bitcoin." },
 	{ slug: "us-rates-daily", label: "Suku Bunga The Fed & US Treasury Yield", body: "Fed funds rate harian dan yield obligasi AS 3 bulan sampai 30 tahun sejak 1954 — faktor utama pergerakan USD/IDR." },
-	{ slug: "idx-stock-features", label: "Harga Saham IDX dalam USD", body: "120 saham BEI dengan harga penutupan yang sudah dikonversi ke USD menggunakan kurs USD/IDR harian." },
+	{ slug: "idx-stock-features", label: "Harga Saham IDX dalam USD", body: "114 saham aktif BEI dengan harga penutupan yang sudah dikonversi ke USD menggunakan kurs USD/IDR harian." },
 ];
 
 const { data } = await useFetch("/api/datasets", { default: () => [] });

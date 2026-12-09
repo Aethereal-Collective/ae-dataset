@@ -48,7 +48,7 @@ const site = useRuntimeConfig().public.siteUrl;
 const url = `${site}/id/data-saham-idx`;
 
 const LIST = [
-	{ slug: "idx-stock-prices", label: "Harga Saham IDX Harian", body: "Open, high, low, close, adjusted close, dan volume untuk 120 saham paling aktif di BEI, dari hari pertama data tersedia." },
+	{ slug: "idx-stock-prices", label: "Harga Saham IDX Harian", body: "Open, high, low, close, adjusted close, dan volume untuk 114 saham paling aktif di BEI, dari hari pertama data tersedia." },
 	{ slug: "idx-stock-features", label: "Fitur Saham IDX (siap untuk machine learning)", body: "Return 1, 5, dan 20 hari, volatilitas, moving average, RSI, drawdown, beta dan korelasi terhadap IHSG, nilai transaksi, dan harga dalam USD." },
 	{ slug: "global-indices", label: "IHSG, LQ45, dan indeks global", body: "Level harian IHSG (IDX Composite) dan LQ45, bersama S&P 500, Nikkei, Hang Seng, STI, dan 25 indeks lain." },
 	{ slug: "fx-rates", label: "Kurs USD/IDR", body: "Kurs harian rupiah terhadap dolar AS sejak 2000, bersama 23 mata uang lain." },
@@ -66,9 +66,9 @@ bbca = harga[harga.ticker == "BBCA"].set_index("date")
 print(bbca[["close", "volume"]].tail())`;
 
 const FAQ = [
-	{ q: "Di mana download data historis saham IDX gratis?", a: `Di ${site}/datasets/idx-stock-prices. Datanya berisi harga harian 120 saham paling aktif di Bursa Efek Indonesia dalam format CSV dan Parquet, gratis tanpa akun, dan diperbarui setiap hari.` },
+	{ q: "Di mana download data historis saham IDX gratis?", a: `Di ${site}/datasets/idx-stock-prices. Datanya berisi harga harian 114 saham paling aktif di Bursa Efek Indonesia dalam format CSV dan Parquet, gratis tanpa akun, dan diperbarui setiap hari.` },
 	{ q: "Apakah ada data historis IHSG?", a: "Ada. Dataset Global Stock Indices berisi level harian IHSG (^JKSE) dan LQ45, serta indeks utama dunia." },
-	{ q: "Saham apa saja yang tersedia?", a: "120 saham paling aktif di BEI, termasuk BBCA, BBRI, BMRI, TLKM, ASII, GOTO, ANTM, dan ADRO. Saham yang sudah delisting tidak termasuk, jadi perhatikan survivorship bias saat backtest." },
+	{ q: "Saham apa saja yang tersedia?", a: "114 saham paling aktif di BEI, termasuk BBCA, BBRI, BMRI, TLKM, ASII, GOTO, ANTM, dan ADRO. Saham yang sudah delisting tidak termasuk, jadi perhatikan survivorship bias saat backtest." },
 	{ q: "Seberapa sering datanya diperbarui?", a: "Setiap hari pukul 01:15 UTC (08:15 WIB)." },
 	{ q: "Bisa dipakai lewat ChatGPT atau Claude?", a: `Bisa. Hubungkan asisten AI kamu ke server MCP di ${site}/mcp, lalu tanya langsung, misalnya "berapa return rata-rata BBCA tahun 2025?"` },
 ];

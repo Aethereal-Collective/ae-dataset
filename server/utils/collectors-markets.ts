@@ -1,4 +1,5 @@
 // Stocks, indices, commodities, FX, crypto prices, and macro series.
+import { cleanMarketBars, roundPrice } from "../../shared/market-clean";
 import { getJson } from "./collectors";
 
 type Row = Record<string, string | number | null>;
@@ -18,32 +19,36 @@ interface Chart {
 	};
 }
 
-export async function daily(symbol: string, since: string) {
+export async function daily(symbol: string, since: string, opts: { dropFlatZeroVolume?: boolean } = {}) {
 	const url = `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?period1=${unix(since)}&period2=${Math.floor(Date.now() / 1000)}&interval=1d&events=split,div`;
 	const res = (await getJson<Chart>(url, { headers: { "user-agent": "Mozilla/5.0" } })).chart.result[0]!;
 	const q = res.indicators.quote[0]!;
 	const adj = res.indicators.adjclose?.[0]?.adjclose;
 	// Timestamps are the session open in UTC; shift by the exchange offset to get the trading date.
-	return (res.timestamp ?? [])
-		.map((t, i) => ({
-			date: new Date((t + res.meta.gmtoffset) * 1000).toISOString().slice(0, 10),
-			open: round(q.open[i]),
-			high: round(q.high[i]),
-			low: round(q.low[i]),
-			close: round(q.close[i]),
-			adj_close: round(adj?.[i]),
-			volume: q.volume[i] ?? null,
-		}))
-		.filter((r) => r.close != null);
+	const raw = (res.timestamp ?? []).map((t, i) => ({
+		date: new Date((t + res.meta.gmtoffset) * 1000).toISOString().slice(0, 10),
+		open: roundPrice(q.open[i]),
+		high: roundPrice(q.high[i]),
+		low: roundPrice(q.low[i]),
+		close: roundPrice(q.close[i]),
+		adj_close: roundPrice(adj?.[i]),
+		volume: q.volume[i] ?? null,
+	}));
+	return cleanMarketBars(raw, opts);
 }
 
 // One request per symbol, gently paced. A delisted or renamed symbol is skipped, not fatal.
-async function collect(symbols: [symbol: string, name: string][], since: string, shape: (r: Awaited<ReturnType<typeof daily>>[number], symbol: string, name: string) => Row) {
+async function collect(
+	symbols: [symbol: string, name: string][],
+	since: string,
+	shape: (r: Awaited<ReturnType<typeof daily>>[number], symbol: string, name: string) => Row,
+	opts: { dropFlatZeroVolume?: boolean } = {},
+) {
 	const rows: Row[] = [];
 	let failed = 0;
 	for (const [symbol, name] of symbols) {
 		try {
-			for (const r of await daily(symbol, since)) rows.push(shape(r, symbol, name));
+			for (const r of await daily(symbol, since, opts)) rows.push(shape(r, symbol, name));
 		} catch {
 			failed++;
 		}
@@ -56,14 +61,16 @@ async function collect(symbols: [symbol: string, name: string][], since: string,
 const stock = (r: Awaited<ReturnType<typeof daily>>[number], ticker: string) => ({ date: r.date, ticker, open: r.open, high: r.high, low: r.low, close: r.close, adj_close: r.adj_close, volume: r.volume });
 const quote = (r: Awaited<ReturnType<typeof daily>>[number], symbol: string, name: string) => ({ date: r.date, symbol, name, open: r.open, high: r.high, low: r.low, close: r.close, volume: r.volume || null });
 
-// ponytail: hand-kept list of the most traded IDX names (idx.co.id blocks scripted access). Extend as needed.
-export const IDX = "BBCA BBRI BMRI BBNI BRIS BBTN ARTO BNGA NISP PNBN MEGA BDMN BJBR BJTM AGRO TLKM ISAT EXCL TOWR MTEL TBIG ASII UNTR AUTO SMSM ICBP INDF MYOR UNVR KLBF SIDO GGRM HMSP CPIN JPFA MAIN ULTJ CMRY AMRT MIDI ACES MAPI MAPA ERAA LPPF RALS ADRO AADI PTBA ITMG HRUM INDY BUMI MEDC PGAS AKRA ELSA ENRG BYAN GEMS DOID TOBA ANTM INCO MDKA TINS NCKL MBMA BRMS PSAB AMMN SMGR INTP WIKA PTPP ADHI WSKT JSMR BSDE PWON CTRA SMRA ASRI LPKR DMAS EMTK BUKA GOTO SCMA MNCN BMTR TPIA BRPT INKP TKIM ESSA PGEO BREN CUAN HEAL MIKA SILO AALI LSIP SSMS DSNG TAPG SRTG PNLF MSIN BFIN ADMF SRIL WIFI DEWA RAJA";
+// Hand-kept list of 114 active, heavily traded IDX names (idx.co.id blocks scripted access).
+// Removed delisted/unavailable tickers (WSKT, SRIL) so the count matches published rows.
+export const IDX = "BBCA BBRI BMRI BBNI BRIS BBTN ARTO BNGA NISP PNBN MEGA BDMN BJBR BJTM AGRO TLKM ISAT EXCL TOWR MTEL TBIG ASII UNTR AUTO SMSM ICBP INDF MYOR UNVR KLBF SIDO GGRM HMSP CPIN JPFA MAIN ULTJ CMRY AMRT MIDI ACES MAPI MAPA ERAA LPPF RALS ADRO AADI PTBA ITMG HRUM INDY BUMI MEDC PGAS AKRA ELSA ENRG BYAN GEMS DOID TOBA ANTM INCO MDKA TINS NCKL MBMA BRMS PSAB AMMN SMGR INTP WIKA PTPP ADHI JSMR BSDE PWON CTRA SMRA ASRI LPKR DMAS EMTK BUKA GOTO SCMA MNCN BMTR TPIA BRPT INKP TKIM ESSA PGEO BREN CUAN HEAL MIKA SILO AALI LSIP SSMS DSNG TAPG SRTG PNLF MSIN BFIN ADMF WIFI DEWA RAJA";
 
 export const idxStockPrices = () =>
 	collect(
 		IDX.split(" ").map((t) => [`${t}.JK`, t]),
 		"2000-01-01",
 		(r, _s, t) => stock(r, t),
+		{ dropFlatZeroVolume: true },
 	);
 
 let sp500Cache: { at: number; rows: Row[] } | null = null;
@@ -86,7 +93,7 @@ export const sp500Companies = sp500List;
 export async function sp500StockPrices(): Promise<Row[]> {
 	// Yahoo writes class shares with a dash: BRK.B -> BRK-B.
 	const list = (await sp500List()).map((c) => [String(c.ticker).replace(".", "-"), String(c.ticker)] as [string, string]);
-	return collect(list, "2015-01-01", (r, _s, t) => stock(r, t));
+	return collect(list, "2015-01-01", (r, _s, t) => stock(r, t), { dropFlatZeroVolume: true });
 }
 
 const INDICES: [string, string][] = [

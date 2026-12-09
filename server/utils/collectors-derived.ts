@@ -29,7 +29,7 @@ interface FeatureOpts {
 function features(bars: Bar[], o: FeatureOpts) {
 	const px = bars.map((b) => b.adj_close ?? b.close!);
 	const close = bars.map((b) => b.close!);
-	const ret = (i: number, n: number) => (i >= n ? px[i]! / px[i - n]! - 1 : null);
+	const ret = (i: number, n: number) => (i >= n && px[i - n]! > 0 ? px[i]! / px[i - n]! - 1 : null);
 	const r1 = px.map((_, i) => ret(i, 1));
 	const sma = (i: number, n: number) => (i >= n - 1 ? mean(close.slice(i - n + 1, i + 1)) : null);
 
@@ -86,7 +86,7 @@ function features(bars: Bar[], o: FeatureOpts) {
 			sma_50: round(sma(i, 50), 4),
 			sma_200: round(sma(i, 200), 4),
 			rsi_14: round(rsi[i], 2),
-			drawdown: round(px[i]! / peak - 1),
+			drawdown: peak > 0 ? round(px[i]! / peak - 1) : null,
 			beta_60d: round(beta, 4),
 			corr_60d: round(corr, 4),
 			rel_strength_20d: r20 != null && b20 != null ? round(r20 - b20) : null,
@@ -97,7 +97,7 @@ function features(bars: Bar[], o: FeatureOpts) {
 const returnsByDate = (bars: Bar[], n: number) => {
 	const m = new Map<string, number>();
 	const px = bars.map((b) => b.adj_close ?? b.close!);
-	bars.forEach((b, i) => i >= n && m.set(b.date, px[i]! / px[i - n]! - 1));
+	bars.forEach((b, i) => i >= n && px[i - n]! > 0 && m.set(b.date, px[i]! / px[i - n]! - 1));
 	return m;
 };
 
@@ -124,7 +124,7 @@ export async function idxStockFeatures(): Promise<Row[]> {
 	const rows: Row[] = [];
 	for (const t of IDX.split(" ")) {
 		try {
-			const bars = await daily(`${t}.JK`, "2010-01-01");
+			const bars = await daily(`${t}.JK`, "2010-01-01", { dropFlatZeroVolume: true });
 			const value = bars.map((b) => (b.close ?? 0) * (b.volume ?? 0));
 			for (const f of features(bars, { annual: 252, bench, benchRet20, since: SINCE })) {
 				if (f.date < SINCE) continue;
